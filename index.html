@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Volt — coffre-fort numérique</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d0f11">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Volt">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+
+<style>
+  :root{
+    --steel-0:#0d0f11;
+    --steel-1:#1a1d21;
+    --steel-2:#262a2f;
+    --steel-3:#343941;
+    --steel-4:#454c55;
+    --steel-hi:#5c6570;
+    --ink:#e9e6dd;
+    --ink-dim:#9aa0a8;
+    --brass:#c9a227;
+    --brass-bright:#e3bd3f;
+    --brass-dim:#8a7024;
+    --ok:#5a9b6f;
+    --err:#c0564a;
+    --readout-bg:#0a1510;
+    --readout-fg:#6fd98c;
+    font-size:16px;
+  }
+
+  *{box-sizing:border-box;}
+
+  html,body{
+    margin:0;
+    min-height:100%;
+    background:
+      radial-gradient(ellipse 900px 600px at 50% -10%, #20242a 0%, var(--steel-0) 60%);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+
+  body{
+    display:flex;
+    justify-content:center;
+    /* Respect the notch / home indicator on iPhone and iPad when installed full-screen */
+    padding-top:max(48px, env(safe-area-inset-top));
+    padding-bottom:max(80px, env(safe-area-inset-bottom));
+    padding-left:max(20px, env(safe-area-inset-left));
+    padding-right:max(20px, env(safe-area-inset-right));
+  }
+
+  .stage{
+    width:100%;
+    max-width:560px;
+  }
+
+  /* ---------- Header / wordmark ---------- */
+
+  .masthead{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:12px 0 36px;
+    overflow:hidden;
+  }
+
+  .masthead-gear{
+    position:absolute;
+    top:-120px;
+    right:-120px;
+    width:340px;
+    height:340px;
+    opacity:0.07;
+    animation:spin 120s linear infinite;
+  }
+
+  @keyframes spin{
+    from{transform:rotate(0deg);}
+    to{transform:rotate(360deg);}
+  }
+
+  .wordmark{
+    position:relative;
+    font-size:clamp(2.6rem, 9vw, 3.4rem);
+    font-weight:800;
+    letter-spacing:0.14em;
+    padding-left:0.14em; /* optical balance for tracking */
+    color:var(--ink);
+    text-shadow:
+      0 1px 0 #000,
+      0 -1px 0 rgba(255,255,255,0.08),
+      0 2px 6px rgba(0,0,0,0.6);
+  }
+
+  .wordmark .bolt{
+    color:var(--brass);
+    text-shadow:
+      0 1px 0 #000,
+      0 0 18px rgba(201,162,39,0.35);
+  }
+
+  .tagline{
+    position:relative;
+    margin-top:6px;
+    font-size:0.92rem;
+    color:var(--ink-dim);
+    letter-spacing:0.03em;
+  }
+
+  /* ---------- Vault door panel ---------- */
+
+  .door{
+    position:relative;
+    background:linear-gradient(160deg, var(--steel-2) 0%, var(--steel-1) 55%, var(--steel-0) 100%);
+    border-radius:18px;
+    padding:34px 30px 28px;
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.05) inset,
+      0 30px 60px -20px rgba(0,0,0,0.65),
+      0 0 0 1px var(--steel-0);
+  }
+
+  .rivet{
+    position:absolute;
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, var(--steel-hi), var(--steel-0) 70%);
+    box-shadow:0 1px 1px rgba(0,0,0,0.6);
+  }
+  .rivet.tl{top:14px; left:14px;}
+  .rivet.tr{top:14px; right:14px;}
+  .rivet.bl{bottom:14px; left:14px;}
+  .rivet.br{bottom:14px; right:14px;}
+
+  /* ---------- Dial (mode selector) ---------- */
+
+  .dial-row{
+    display:flex;
+    justify-content:center;
+    margin-bottom:28px;
+  }
+
+  .dial{
+    position:relative;
+    width:168px;
+    height:168px;
+    border-radius:50%;
+    background:
+      radial-gradient(circle at 38% 32%, var(--steel-4), var(--steel-2) 55%, var(--steel-0) 100%);
+    box-shadow:
+      0 0 0 6px var(--steel-0),
+      0 0 0 7px var(--steel-3),
+      inset 0 2px 4px rgba(255,255,255,0.08),
+      inset 0 -6px 14px rgba(0,0,0,0.55),
+      0 14px 24px -10px rgba(0,0,0,0.7);
+  }
+
+  .dial::before{ /* knurled ring */
+    content:"";
+    position:absolute;
+    inset:8px;
+    border-radius:50%;
+    background:repeating-conic-gradient(
+      var(--steel-3) 0deg 2deg,
+      var(--steel-2) 2deg 4deg
+    );
+    mask:radial-gradient(circle, transparent 62%, #000 63%, #000 100%);
+    -webkit-mask:radial-gradient(circle, transparent 62%, #000 63%, #000 100%);
+  }
+
+  .dial-needle{
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:5px;
+    height:56px;
+    margin-left:-2.5px;
+    margin-top:-56px;
+    transform-origin:50% 100%;
+    background:linear-gradient(var(--brass-bright), var(--brass));
+    border-radius:3px 3px 1px 1px;
+    box-shadow:0 0 10px rgba(201,162,39,0.5);
+    transition:transform 0.55s cubic-bezier(.3,1.4,.4,1);
+  }
+  .dial-needle::after{
+    content:"";
+    position:absolute;
+    left:50%;
+    top:100%;
+    width:14px;
+    height:14px;
+    margin-left:-7px;
+    margin-top:-7px;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, var(--brass-bright), var(--brass-dim));
+  }
+
+  [data-mode="dechiffrer"] .dial-needle{
+    transform:rotate(180deg);
+  }
+
+  .dial-label{
+    position:absolute;
+    width:100%;
+    text-align:center;
+    font-size:0.66rem;
+    font-weight:700;
+    letter-spacing:0.08em;
+    color:var(--ink-dim);
+    left:0;
+  }
+  .dial-label.top{ top:20px; }
+  .dial-label.bottom{ bottom:20px; }
+  .dial-label.active{ color:var(--brass-bright); }
+
+  .mode-buttons{
+    display:flex;
+    justify-content:center;
+    gap:10px;
+    margin-top:14px;
+  }
+
+  .mode-btn{
+    appearance:none;
+    border:1px solid var(--steel-4);
+    background:var(--steel-2);
+    color:var(--ink-dim);
+    font:inherit;
+    font-size:0.82rem;
+    font-weight:600;
+    padding:8px 16px;
+    border-radius:8px;
+    cursor:pointer;
+    transition:background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .mode-btn:hover{ color:var(--ink); }
+  .mode-btn.active{
+    background:linear-gradient(180deg, #3a3020, #241d12);
+    border-color:var(--brass-dim);
+    color:var(--brass-bright);
+  }
+  .mode-btn:focus-visible{ outline:2px solid var(--brass); outline-offset:2px; }
+
+  /* ---------- Drop zone ---------- */
+
+  .dropzone{
+    position:relative;
+    border:1.5px dashed var(--steel-4);
+    border-radius:12px;
+    background:rgba(0,0,0,0.18);
+    padding:22px 16px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color 0.15s, background 0.15s;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color:var(--brass-dim);
+    background:rgba(201,162,39,0.06);
+  }
+  .dropzone:focus-visible{ outline:2px solid var(--brass); outline-offset:2px; }
+
+  .dropzone-title{
+    font-size:0.92rem;
+    font-weight:600;
+    color:var(--ink);
+  }
+  .dropzone-sub{
+    margin-top:4px;
+    font-size:0.78rem;
+    color:var(--ink-dim);
+  }
+
+  .filelist{
+    margin-top:14px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+
+  .fileitem{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--steel-2);
+    border:1px solid var(--steel-3);
+    border-radius:8px;
+    padding:9px 12px;
+    font-size:0.82rem;
+  }
+  .fileitem .name{
+    flex:1;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    color:var(--ink);
+  }
+  .fileitem .size{
+    color:var(--ink-dim);
+    font-size:0.76rem;
+    flex-shrink:0;
+  }
+  .fileitem .remove{
+    appearance:none;
+    background:none;
+    border:none;
+    color:var(--ink-dim);
+    cursor:pointer;
+    font-size:1rem;
+    line-height:1;
+    padding:2px 4px;
+    flex-shrink:0;
+  }
+  .fileitem .remove:hover{ color:var(--err); }
+
+  /* ---------- Password ---------- */
+
+  .field{
+    margin-top:22px;
+  }
+  .field label{
+    display:block;
+    font-size:0.8rem;
+    font-weight:600;
+    color:var(--ink-dim);
+    margin-bottom:7px;
+  }
+  .password-wrap{
+    position:relative;
+    display:flex;
+  }
+  .password-wrap input{
+    flex:1;
+    min-width:0;
+    font:inherit;
+    font-size:0.95rem;
+    letter-spacing:0.03em;
+    background:var(--steel-0);
+    border:1px solid var(--steel-4);
+    color:var(--ink);
+    padding:11px 42px 11px 13px;
+    border-radius:8px;
+    box-shadow:inset 0 2px 4px rgba(0,0,0,0.5);
+  }
+  .password-wrap input:focus{
+    outline:none;
+    border-color:var(--brass-dim);
+  }
+  .password-wrap input::placeholder{ color:#565d66; }
+
+  .toggle-vis{
+    position:absolute;
+    right:4px;
+    top:50%;
+    transform:translateY(-50%);
+    appearance:none;
+    background:none;
+    border:none;
+    color:var(--ink-dim);
+    cursor:pointer;
+    padding:8px;
+    line-height:0;
+  }
+  .toggle-vis:hover{ color:var(--ink); }
+  .toggle-vis:focus-visible{ outline:2px solid var(--brass); outline-offset:1px; border-radius:4px; }
+
+  /* ---------- Action lever ---------- */
+
+  .lever{
+    appearance:none;
+    width:100%;
+    margin-top:22px;
+    border:1px solid var(--brass-dim);
+    background:linear-gradient(180deg, var(--brass-bright), var(--brass) 55%, var(--brass-dim));
+    color:#241c04;
+    font:inherit;
+    font-weight:700;
+    font-size:0.98rem;
+    letter-spacing:0.02em;
+    padding:14px;
+    border-radius:10px;
+    cursor:pointer;
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.4) inset,
+      0 10px 20px -8px rgba(201,162,39,0.4);
+    transition:transform 0.08s, box-shadow 0.15s, filter 0.15s;
+  }
+  .lever:hover:not(:disabled){ filter:brightness(1.05); }
+  .lever:active:not(:disabled){ transform:translateY(1px); }
+  .lever:disabled{
+    opacity:0.45;
+    cursor:not-allowed;
+  }
+  .lever:focus-visible{ outline:2px solid #fff; outline-offset:2px; }
+
+  /* ---------- Readout ---------- */
+
+  .readout{
+    margin-top:20px;
+    background:var(--readout-bg);
+    border:1px solid #0e2417;
+    border-radius:8px;
+    padding:12px 14px;
+    min-height:20px;
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size:0.78rem;
+    line-height:1.6;
+    color:var(--readout-fg);
+    box-shadow:inset 0 2px 6px rgba(0,0,0,0.6);
+    display:none;
+  }
+  .readout.show{ display:block; }
+  .readout .err{ color:var(--err); }
+  .readout .ok{ color:var(--ok); }
+  .readout .line{ opacity:0.75; }
+  .readout .line.current{ opacity:1; }
+
+  /* ---------- Results ---------- */
+
+  .results{
+    margin-top:14px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .result{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--steel-2);
+    border:1px solid var(--steel-3);
+    border-radius:8px;
+    padding:10px 12px;
+  }
+  .result .name{
+    flex:1;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    font-size:0.82rem;
+    color:var(--ink);
+  }
+  .result .dl{
+    appearance:none;
+    text-decoration:none;
+    background:var(--steel-3);
+    border:1px solid var(--steel-4);
+    color:var(--brass-bright);
+    font:inherit;
+    font-size:0.78rem;
+    font-weight:700;
+    padding:6px 12px;
+    border-radius:6px;
+    cursor:pointer;
+    flex-shrink:0;
+  }
+  .result .dl:hover{ border-color:var(--brass-dim); }
+
+  /* ---------- Footer note ---------- */
+
+  .footnote{
+    margin-top:28px;
+    text-align:center;
+    font-size:0.74rem;
+    line-height:1.6;
+    color:var(--ink-dim);
+    padding:0 10px;
+  }
+
+  input[type="file"]{ display:none; }
+
+  @media (prefers-reduced-motion: reduce){
+    .masthead-gear{ animation:none; }
+    .dial-needle{ transition:none; }
+  }
+
+  @media (max-width:420px){
+    .door{ padding:26px 18px 22px; }
+    .dial{ width:144px; height:144px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+
+  <div class="masthead">
+    <svg class="masthead-gear" viewBox="0 0 100 100" aria-hidden="true">
+      <g fill="none" stroke="#c9a227" stroke-width="6">
+        <circle cx="50" cy="50" r="30"/>
+        <g stroke-width="7">
+          <line x1="50" y1="8" x2="50" y2="20"/>
+          <line x1="50" y1="80" x2="50" y2="92"/>
+          <line x1="8" y1="50" x2="20" y2="50"/>
+          <line x1="80" y1="50" x2="92" y2="50"/>
+          <line x1="19" y1="19" x2="27" y2="27"/>
+          <line x1="73" y1="73" x2="81" y2="81"/>
+          <line x1="81" y1="19" x2="73" y2="27"/>
+          <line x1="27" y1="73" x2="19" y2="81"/>
+        </g>
+        <circle cx="50" cy="50" r="10"/>
+      </g>
+    </svg>
+    <h1 class="wordmark">V<span class="bolt">O</span>LT</h1>
+    <p class="tagline">Coffre-fort numérique — chiffrement local, sans réseau</p>
+  </div>
+
+  <div class="door">
+    <div class="rivet tl"></div>
+    <div class="rivet tr"></div>
+    <div class="rivet bl"></div>
+    <div class="rivet br"></div>
+
+    <div class="dial-row">
+      <div class="dial" id="dial" data-mode="chiffrer">
+        <span class="dial-label top active" id="labelChiffrer">CHIFFRER</span>
+        <span class="dial-label bottom" id="labelDechiffrer">DÉCHIFFRER</span>
+        <div class="dial-needle"></div>
+      </div>
+    </div>
+
+    <div class="mode-buttons">
+      <button type="button" class="mode-btn active" id="btnModeChiffrer" aria-pressed="true">Chiffrer</button>
+      <button type="button" class="mode-btn" id="btnModeDechiffrer" aria-pressed="false">Déchiffrer</button>
+    </div>
+
+    <div class="field" style="margin-top:24px;">
+      <label for="fileInput" id="dzLabel">Fichier à importer</label>
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-describedby="dzLabel">
+        <div class="dropzone-title" id="dzTitle">Glissez un fichier ici, ou cliquez pour l'importer</div>
+        <div class="dropzone-sub" id="dzSub">N'importe quel type de fichier — image, PDF, document…</div>
+        <input type="file" id="fileInput" multiple>
+      </div>
+      <div class="filelist" id="filelist"></div>
+    </div>
+
+    <div class="field">
+      <label for="password">Mot de passe</label>
+      <div class="password-wrap">
+        <input type="password" id="password" placeholder="Phrase secrète" autocomplete="off" spellcheck="false">
+        <button type="button" class="toggle-vis" id="toggleVis" aria-label="Afficher le mot de passe">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <button type="button" class="lever" id="actionBtn" disabled>Verrouiller le fichier</button>
+
+    <div class="readout" id="readout" aria-live="polite"></div>
+
+    <div class="results" id="results"></div>
+  </div>
+
+  <p class="footnote">
+    Le chiffrement AES-256 a lieu entièrement dans ce navigateur : aucun fichier ni mot de passe n'est envoyé sur internet.
+    Sans le mot de passe exact, un fichier verrouillé ne peut pas être récupéré — ni par vous, ni par personne d'autre.
+  </p>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const MAGIC = new TextEncoder().encode("VOLT1");
+  const PBKDF2_ITERATIONS = 250000;
+
+  const dial = document.getElementById('dial');
+  const labelChiffrer = document.getElementById('labelChiffrer');
+  const labelDechiffrer = document.getElementById('labelDechiffrer');
+  const btnModeChiffrer = document.getElementById('btnModeChiffrer');
+  const btnModeDechiffrer = document.getElementById('btnModeDechiffrer');
+  const dropzone = document.getElementById('dropzone');
+  const dzTitle = document.getElementById('dzTitle');
+  const dzSub = document.getElementById('dzSub');
+  const fileInput = document.getElementById('fileInput');
+  const filelistEl = document.getElementById('filelist');
+  const passwordInput = document.getElementById('password');
+  const toggleVis = document.getElementById('toggleVis');
+  const actionBtn = document.getElementById('actionBtn');
+  const readout = document.getElementById('readout');
+  const resultsEl = document.getElementById('results');
+
+  let mode = 'chiffrer'; // or 'dechiffrer'
+  let files = []; // File[]
+
+  // ---------- Downloads capability (falls back to a plain link if unavailable) ----------
+  let downloadsApi = null;
+  (async () => {
+    try{
+      if (window.claude && typeof window.claude.use === 'function'){
+        downloadsApi = await window.claude.use('downloads');
+      }
+    } catch(e){ downloadsApi = null; }
+  })();
+
+  function setMode(next){
+    mode = next;
+    dial.dataset.mode = mode;
+    const isChiffrer = mode === 'chiffrer';
+    btnModeChiffrer.classList.toggle('active', isChiffrer);
+    btnModeChiffrer.setAttribute('aria-pressed', String(isChiffrer));
+    btnModeDechiffrer.classList.toggle('active', !isChiffrer);
+    btnModeDechiffrer.setAttribute('aria-pressed', String(!isChiffrer));
+    labelChiffrer.classList.toggle('active', isChiffrer);
+    labelDechiffrer.classList.toggle('active', !isChiffrer);
+    actionBtn.textContent = isChiffrer ? 'Verrouiller le fichier' : 'Déverrouiller le fichier';
+    dzSub.textContent = isChiffrer
+      ? "N'importe quel type de fichier — image, PDF, document…"
+      : "Un fichier verrouillé par Volt (extension .volt)";
+    resultsEl.innerHTML = '';
+    hideReadout();
+  }
+
+  btnModeChiffrer.addEventListener('click', () => setMode('chiffrer'));
+  btnModeDechiffrer.addEventListener('click', () => setMode('dechiffrer'));
+
+  // ---------- Password visibility ----------
+  toggleVis.addEventListener('click', () => {
+    const showing = passwordInput.type === 'text';
+    passwordInput.type = showing ? 'password' : 'text';
+    toggleVis.setAttribute('aria-label', showing ? 'Afficher le mot de passe' : 'Masquer le mot de passe');
+  });
+
+  // ---------- File selection ----------
+  function formatSize(bytes){
+    if (bytes < 1024) return bytes + ' o';
+    if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' Ko';
+    return (bytes/(1024*1024)).toFixed(1) + ' Mo';
+  }
+
+  function renderFileList(){
+    filelistEl.innerHTML = '';
+    files.forEach((f, i) => {
+      const row = document.createElement('div');
+      row.className = 'fileitem';
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = f.name;
+      const size = document.createElement('span');
+      size.className = 'size';
+      size.textContent = formatSize(f.size);
+      const rm = document.createElement('button');
+      rm.className = 'remove';
+      rm.type = 'button';
+      rm.setAttribute('aria-label', 'Retirer ' + f.name);
+      rm.textContent = '✕';
+      rm.addEventListener('click', () => {
+        files.splice(i, 1);
+        renderFileList();
+        updateActionState();
+      });
+      row.appendChild(name);
+      row.appendChild(size);
+      row.appendChild(rm);
+      filelistEl.appendChild(row);
+    });
+  }
+
+  function addFiles(fileListLike){
+    for (const f of fileListLike) files.push(f);
+    renderFileList();
+    updateActionState();
+  }
+
+  function updateActionState(){
+    actionBtn.disabled = files.length === 0 || passwordInput.value.length === 0;
+  }
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fileInput.click(); }
+  });
+  fileInput.addEventListener('change', () => {
+    addFiles(fileInput.files);
+    fileInput.value = '';
+  });
+
+  ['dragenter','dragover'].forEach(evt => {
+    dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dropzone.classList.add('drag');
+    });
+  });
+  ['dragleave','drop'].forEach(evt => {
+    dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('drag');
+    });
+  });
+  dropzone.addEventListener('drop', (e) => {
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length){
+      addFiles(e.dataTransfer.files);
+    }
+  });
+
+  passwordInput.addEventListener('input', updateActionState);
+
+  // ---------- Readout ----------
+  function hideReadout(){
+    readout.classList.remove('show');
+    readout.innerHTML = '';
+  }
+
+  function logLine(text, kind){
+    readout.classList.add('show');
+    const prev = readout.querySelectorAll('.line.current');
+    prev.forEach(el => el.classList.remove('current'));
+    const div = document.createElement('div');
+    div.className = 'line current' + (kind ? ' ' + kind : '');
+    div.textContent = text;
+    readout.appendChild(div);
+    readout.scrollTop = readout.scrollHeight;
+  }
+
+  // ---------- Crypto helpers ----------
+  async function deriveKey(password, salt, usage){
+    const enc = new TextEncoder();
+    const baseKey = await crypto.subtle.importKey(
+      'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
+    );
+    return crypto.subtle.deriveKey(
+      { name:'PBKDF2', salt, iterations:PBKDF2_ITERATIONS, hash:'SHA-256' },
+      baseKey,
+      { name:'AES-GCM', length:256 },
+      false,
+      usage
+    );
+  }
+
+  function concatBytes(...arrs){
+    let total = 0;
+    for (const a of arrs) total += a.length;
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const a of arrs){ out.set(a, off); off += a.length; }
+    return out;
+  }
+
+  async function encryptFile(file, password){
+    const nameBytes = new TextEncoder().encode(file.name);
+    if (nameBytes.length > 65535) throw new Error('Nom de fichier trop long.');
+    const nameLen = new Uint8Array(2);
+    nameLen[0] = nameBytes.length & 0xff;
+    nameLen[1] = (nameBytes.length >> 8) & 0xff;
+
+    const fileBytes = new Uint8Array(await file.arrayBuffer());
+    const payload = concatBytes(nameLen, nameBytes, fileBytes);
+
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(password, salt, ['encrypt']);
+
+    const cipherBuf = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, payload);
+    const cipher = new Uint8Array(cipherBuf);
+
+    const out = concatBytes(MAGIC, salt, iv, cipher);
+    return { blob: new Blob([out], {type:'application/octet-stream'}), outName: file.name + '.volt' };
+  }
+
+  async function decryptFile(file, password){
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.length < MAGIC.length + 16 + 12 + 16){
+      throw { code:'format' };
+    }
+    for (let i = 0; i < MAGIC.length; i++){
+      if (bytes[i] !== MAGIC[i]) throw { code:'format' };
+    }
+    let off = MAGIC.length;
+    const salt = bytes.slice(off, off+16); off += 16;
+    const iv = bytes.slice(off, off+12); off += 12;
+    const cipher = bytes.slice(off);
+
+    const key = await deriveKey(password, salt, ['decrypt']);
+
+    let plainBuf;
+    try{
+      plainBuf = await crypto.subtle.decrypt({ name:'AES-GCM', iv }, key, cipher);
+    } catch(e){
+      throw { code:'password' };
+    }
+    const plain = new Uint8Array(plainBuf);
+    const nameLen = plain[0] | (plain[1] << 8);
+    const nameBytes = plain.slice(2, 2+nameLen);
+    const originalName = new TextDecoder().decode(nameBytes);
+    const fileBytes = plain.slice(2+nameLen);
+
+    return { blob: new Blob([fileBytes]), outName: originalName || ('dechiffre_' + file.name) };
+  }
+
+  function addResult(outName, blob){
+    const row = document.createElement('div');
+    row.className = 'result';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = outName;
+
+    const dl = document.createElement('button');
+    dl.type = 'button';
+    dl.className = 'dl';
+    dl.textContent = 'Télécharger';
+
+    dl.addEventListener('click', async () => {
+      if (downloadsApi){
+        dl.disabled = true;
+        const original = dl.textContent;
+        try{
+          await downloadsApi.save({ filename: outName, data: blob });
+          dl.textContent = 'Enregistré ✓';
+          setTimeout(() => { dl.textContent = original; dl.disabled = false; }, 1600);
+        } catch(e){
+          dl.textContent = original;
+          dl.disabled = false;
+        }
+        return;
+      }
+      // Fallback: plain blob link (works when opened directly as a local file)
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = outName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    });
+
+    row.appendChild(name);
+    row.appendChild(dl);
+    resultsEl.appendChild(row);
+  }
+
+  actionBtn.addEventListener('click', async () => {
+    const password = passwordInput.value;
+    if (!password || files.length === 0) return;
+
+    actionBtn.disabled = true;
+    resultsEl.innerHTML = '';
+    hideReadout();
+    logLine(mode === 'chiffrer' ? 'Dérivation de la clé…' : 'Lecture du fichier…');
+
+    let okCount = 0;
+
+    for (const file of files){
+      try{
+        if (mode === 'chiffrer'){
+          logLine('Chiffrement de « ' + file.name + ' »…');
+          const { blob, outName } = await encryptFile(file, password);
+          addResult(outName, blob);
+          logLine('« ' + outName + ' » verrouillé.', 'ok');
+        } else {
+          logLine('Déchiffrement de « ' + file.name + ' »…');
+          const { blob, outName } = await decryptFile(file, password);
+          addResult(outName, blob);
+          logLine('« ' + outName + ' » déverrouillé.', 'ok');
+        }
+        okCount++;
+      } catch(err){
+        if (err && err.code === 'format'){
+          logLine('« ' + file.name + ' » n\'est pas un fichier Volt valide.', 'err');
+        } else if (err && err.code === 'password'){
+          logLine('Échec sur « ' + file.name + ' » : mot de passe incorrect ou fichier endommagé.', 'err');
+        } else {
+          logLine('Erreur inattendue sur « ' + file.name + ' ».', 'err');
+        }
+      }
+    }
+
+    if (okCount === files.length){
+      logLine(files.length > 1 ? 'Tous les fichiers ont été traités.' : 'Fichier traité.', 'ok');
+    }
+
+    actionBtn.disabled = false;
+  });
+
+  setMode('chiffrer');
+})();
+</script>
+
+<script>
+  // Installe le fichier en cache pour un fonctionnement hors ligne une fois ajouté à l'écran d'accueil.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+</script>
+
+</body>
+</html>
